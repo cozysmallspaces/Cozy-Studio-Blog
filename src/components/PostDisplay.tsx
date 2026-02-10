@@ -1,0 +1,247 @@
+import { motion } from "framer-motion";
+import { GeneratedPost } from "@/lib/postGenerator";
+import { Copy, Check, FileText, Search, Image } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+
+interface PostDisplayProps {
+  post: GeneratedPost;
+}
+
+export default function PostDisplay({ post }: PostDisplayProps) {
+  const [activeTab, setActiveTab] = useState<"content" | "seo" | "images">("content");
+
+  const copyFullPost = () => {
+    const fullText = [
+      post.title,
+      "",
+      post.introduction,
+      "",
+      ...post.sections.flatMap((s) => [s.heading, "", s.content, ""]),
+      post.conclusion,
+    ].join("\n\n");
+
+    navigator.clipboard.writeText(fullText);
+    toast.success("Post copied to clipboard");
+  };
+
+  const tabs = [
+    { id: "content" as const, label: "Article", icon: FileText },
+    { id: "seo" as const, label: "SEO Data", icon: Search },
+    { id: "images" as const, label: "Image Prompts", icon: Image },
+  ];
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 30 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.6 }}
+    >
+      {/* Tab bar */}
+      <div className="flex items-center gap-1 mb-6 border-b border-border pb-0">
+        {tabs.map((tab) => (
+          <button
+            key={tab.id}
+            onClick={() => setActiveTab(tab.id)}
+            className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium transition-all border-b-2 -mb-px ${
+              activeTab === tab.id
+                ? "border-primary text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <tab.icon className="w-3.5 h-3.5" />
+            {tab.label}
+          </button>
+        ))}
+        <div className="ml-auto">
+          <CopyButton onClick={copyFullPost} label="Copy All" />
+        </div>
+      </div>
+
+      {activeTab === "content" && <ContentTab post={post} />}
+      {activeTab === "seo" && <SEOTab post={post} />}
+      {activeTab === "images" && <ImagesTab post={post} />}
+    </motion.div>
+  );
+}
+
+function ContentTab({ post }: { post: GeneratedPost }) {
+  return (
+    <article className="prose-editorial">
+      <div className="mb-2 text-sm text-muted-foreground font-sans">
+        {post.wordCount.toLocaleString()} words
+      </div>
+      <h1 className="font-serif text-3xl md:text-4xl font-semibold text-foreground leading-tight mb-8">
+        {post.title}
+      </h1>
+
+      <div className="text-foreground/90 leading-relaxed text-base space-y-4 mb-10">
+        {post.introduction.split("\n\n").map((p, i) => (
+          <p key={i}>{p}</p>
+        ))}
+      </div>
+
+      {post.sections.map((section, i) => (
+        <motion.div
+          key={i}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: i * 0.1 }}
+          className="mb-10"
+        >
+          <h2 className="font-serif text-xl md:text-2xl font-medium text-foreground mb-4 leading-snug">
+            {section.heading}
+          </h2>
+          <div className="text-foreground/85 leading-relaxed text-base space-y-4">
+            {section.content.split("\n\n").map((p, j) => (
+              <p key={j}>{p}</p>
+            ))}
+          </div>
+        </motion.div>
+      ))}
+
+      <div className="border-t border-border pt-8 mt-10">
+        <div className="text-foreground/90 leading-relaxed text-base space-y-4">
+          {post.conclusion.split("\n\n").map((p, i) => (
+            <p key={i}>{p}</p>
+          ))}
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function SEOTab({ post }: { post: GeneratedPost }) {
+  return (
+    <div className="space-y-6">
+      <SEOField label="Primary Keyword" value={post.seo.primaryKeyword} />
+      <SEOField
+        label="Secondary Keywords"
+        value={post.seo.secondaryKeywords.join(", ")}
+      />
+      <SEOField label="Meta Title" value={post.seo.metaTitle} note={`${post.seo.metaTitle.length}/60 characters`} />
+      <SEOField
+        label="Meta Description"
+        value={post.seo.metaDescription}
+        note={`${post.seo.metaDescription.length}/155 characters`}
+      />
+      <SEOField label="Suggested Slug" value={`/${post.seo.slug}`} />
+      <SEOField
+        label="Internal Link Suggestions"
+        value={post.seo.internalLinks.join("\n")}
+        multiline
+      />
+      <SEOField
+        label="External Link Suggestions"
+        value={post.seo.externalLinks.join("\n")}
+        multiline
+      />
+    </div>
+  );
+}
+
+function ImagesTab({ post }: { post: GeneratedPost }) {
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-muted-foreground mb-4">
+        Use these prompts in image generation tools to create visuals for the post.
+      </p>
+      {post.imagePrompts.map((prompt, i) => (
+        <div
+          key={i}
+          className="bg-card border border-border rounded-lg p-4 flex items-start gap-3"
+        >
+          <span className="text-xs font-medium text-primary bg-primary/10 rounded px-2 py-1 mt-0.5 shrink-0">
+            {i + 1}
+          </span>
+          <p className="text-sm text-foreground/85 leading-relaxed flex-1">{prompt}</p>
+          <CopyButton
+            onClick={() => {
+              navigator.clipboard.writeText(prompt);
+              toast.success("Prompt copied");
+            }}
+            small
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function SEOField({
+  label,
+  value,
+  note,
+  multiline,
+}: {
+  label: string;
+  value: string;
+  note?: string;
+  multiline?: boolean;
+}) {
+  return (
+    <div className="bg-card border border-border rounded-lg p-4">
+      <div className="flex items-center justify-between mb-1.5">
+        <label className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+          {label}
+        </label>
+        {note && <span className="text-xs text-muted-foreground">{note}</span>}
+      </div>
+      {multiline ? (
+        <div className="text-sm text-foreground/90 leading-relaxed whitespace-pre-line">
+          {value}
+        </div>
+      ) : (
+        <div className="flex items-center justify-between">
+          <span className="text-sm text-foreground/90">{value}</span>
+          <CopyButton
+            onClick={() => {
+              navigator.clipboard.writeText(value);
+              toast.success("Copied");
+            }}
+            small
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function CopyButton({
+  onClick,
+  label,
+  small,
+}: {
+  onClick: () => void;
+  label?: string;
+  small?: boolean;
+}) {
+  const [copied, setCopied] = useState(false);
+
+  const handleClick = () => {
+    onClick();
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  if (small) {
+    return (
+      <button
+        onClick={handleClick}
+        className="text-muted-foreground hover:text-foreground transition-colors p-1"
+      >
+        {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+      </button>
+    );
+  }
+
+  return (
+    <button
+      onClick={handleClick}
+      className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors px-3 py-1.5 rounded-md hover:bg-accent"
+    >
+      {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+      {label}
+    </button>
+  );
+}
