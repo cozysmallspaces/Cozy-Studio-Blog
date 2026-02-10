@@ -21,6 +21,7 @@ export interface GeneratedPost {
     externalLinks: string[];
   };
   imagePrompts: string[];
+  images: { url: string; prompt: string }[];
   wordCount: number;
 }
 
@@ -68,7 +69,7 @@ export function generatePost(input: PostInput): GeneratedPost {
   const allText = introduction + sections.map(s => s.content).join(" ") + conclusion;
   const wordCount = allText.split(/\s+/).length;
 
-  return { title, introduction, sections, conclusion, seo, imagePrompts, wordCount };
+  return { title, introduction, sections, conclusion, seo, imagePrompts, images: [], wordCount };
 }
 
 function generateTitle(topic: string, room: string, style: string): string {
