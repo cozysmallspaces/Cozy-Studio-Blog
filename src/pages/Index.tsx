@@ -2,28 +2,70 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import TopicForm from "@/components/TopicForm";
 import PostDisplay from "@/components/PostDisplay";
-import { generatePost, GeneratedPost, PostInput } from "@/lib/postGenerator";
+import { GeneratedPost, PostInput } from "@/lib/postGenerator";
 import { Feather } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+
+type GenerationPhase = "idle" | "writing" | "images" | "done";
 
 const Index = () => {
   const [post, setPost] = useState<GeneratedPost | null>(null);
-  const [isGenerating, setIsGenerating] = useState(false);
+  const [phase, setPhase] = useState<GenerationPhase>("idle");
 
-  const handleGenerate = (input: PostInput) => {
-    setIsGenerating(true);
+  const handleGenerate = async (input: PostInput) => {
+    setPhase("writing");
     setPost(null);
 
-    // Simulate generation delay for polish
-    setTimeout(() => {
-      const generated = generatePost(input);
-      setPost(generated);
-      setIsGenerating(false);
-    }, 1200);
+    try {
+      // Step 1: Generate the text
+      const { data: postData, error: postError } = await supabase.functions.invoke("generate-post", {
+        body: input,
+      });
+
+      if (postError) throw new Error(postError.message || "Failed to generate post");
+      if (postData?.error) throw new Error(postData.error);
+
+      const generatedPost: GeneratedPost = {
+        ...postData,
+        images: [],
+      };
+
+      // Show text immediately, then generate images
+      setPost(generatedPost);
+      setPhase("images");
+
+      // Step 2: Generate images
+      try {
+        const { data: imgData, error: imgError } = await supabase.functions.invoke("generate-images", {
+          body: { prompts: postData.imagePrompts },
+        });
+
+        if (!imgError && imgData?.images?.length > 0) {
+          setPost((prev) =>
+            prev ? { ...prev, images: imgData.images } : prev
+          );
+        } else if (imgData?.error) {
+          toast.error(imgData.error);
+        }
+      } catch (imgErr) {
+        console.error("Image generation failed:", imgErr);
+        toast.error("Images could not be generated, but your article is ready.");
+      }
+
+      setPhase("done");
+    } catch (err: any) {
+      console.error("Generation error:", err);
+      toast.error(err.message || "Failed to generate post. Please try again.");
+      setPhase("idle");
+      setPost(null);
+    }
   };
+
+  const isGenerating = phase === "writing" || phase === "images";
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Header */}
       <header className="border-b border-border">
         <div className="max-w-5xl mx-auto px-6 py-5 flex items-center gap-3">
           <div className="w-9 h-9 rounded-lg gradient-warm flex items-center justify-center">
@@ -34,7 +76,7 @@ const Index = () => {
               Editorial Studio
             </h1>
             <p className="text-xs text-muted-foreground">
-              SEO Content for Home Decor & Small Spaces
+              AI-Powered SEO Content for Home Decor & Small Spaces
             </p>
           </div>
         </div>
@@ -42,7 +84,7 @@ const Index = () => {
 
       <main className="max-w-5xl mx-auto px-6 py-10">
         <AnimatePresence mode="wait">
-          {!post && !isGenerating ? (
+          {!post && phase === "idle" ? (
             <motion.div
               key="form"
               initial={{ opacity: 0 }}
@@ -55,15 +97,14 @@ const Index = () => {
                   Create Publication-Ready Content
                 </h2>
                 <p className="text-muted-foreground text-base max-w-md mx-auto">
-                  Generate SEO-optimized blog posts for the home decor and interior design niche, ready to copy and publish.
+                  Generate AI-written, SEO-optimized blog posts with editorial images — ready to copy and publish.
                 </p>
               </div>
-
-              <TopicForm onGenerate={handleGenerate} isGenerating={isGenerating} />
+              <TopicForm onGenerate={handleGenerate} isGenerating={false} />
             </motion.div>
-          ) : isGenerating ? (
+          ) : phase === "writing" ? (
             <motion.div
-              key="loading"
+              key="loading-text"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
@@ -71,7 +112,10 @@ const Index = () => {
             >
               <div className="w-12 h-12 rounded-full gradient-warm animate-pulse mb-4" />
               <p className="text-muted-foreground font-serif text-lg">
-                Crafting your article...
+                Writing your article...
+              </p>
+              <p className="text-muted-foreground/60 text-sm mt-1">
+                This may take 10-20 seconds
               </p>
             </motion.div>
           ) : post ? (
@@ -81,12 +125,23 @@ const Index = () => {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
             >
-              <button
-                onClick={() => setPost(null)}
-                className="text-sm text-muted-foreground hover:text-foreground transition-colors mb-6 flex items-center gap-1"
-              >
-                ← New Post
-              </button>
+              <div className="flex items-center justify-between mb-6">
+                <button
+                  onClick={() => {
+                    setPost(null);
+                    setPhase("idle");
+                  }}
+                  className="text-sm text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1"
+                >
+                  ← New Post
+                </button>
+                {phase === "images" && (
+                  <span className="text-sm text-muted-foreground animate-pulse flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full gradient-warm inline-block" />
+                    Generating images...
+                  </span>
+                )}
+              </div>
               <PostDisplay post={post} />
             </motion.div>
           ) : null}
@@ -95,7 +150,7 @@ const Index = () => {
 
       <footer className="border-t border-border py-6">
         <p className="text-center text-xs text-muted-foreground">
-          Editorial Studio — Professional SEO content generation for home decor publishers
+          Editorial Studio — AI-powered SEO content generation for home decor publishers
         </p>
       </footer>
     </div>
