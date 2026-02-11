@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { Link } from "react-router-dom";
 import TopicForm from "@/components/TopicForm";
 import PostDisplay from "@/components/PostDisplay";
 import { GeneratedPost, PostInput } from "@/lib/postGenerator";
-import { Feather } from "lucide-react";
+import { Feather, BookOpen, Save } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
@@ -12,6 +13,25 @@ type GenerationPhase = "idle" | "writing" | "images" | "done";
 const Index = () => {
   const [post, setPost] = useState<GeneratedPost | null>(null);
   const [phase, setPhase] = useState<GenerationPhase>("idle");
+  const [saving, setSaving] = useState(false);
+
+  const handleSavePost = async () => {
+    if (!post) return;
+    setSaving(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("save-post", {
+        body: { post },
+      });
+      if (error) throw new Error(error.message);
+      if (data?.error) throw new Error(data.error);
+      toast.success("Post salvo com sucesso!");
+    } catch (err: any) {
+      console.error("Save error:", err);
+      toast.error(err.message || "Erro ao salvar post");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const handleGenerate = async (input: PostInput) => {
     setPhase("writing");
@@ -79,6 +99,13 @@ const Index = () => {
               AI-Powered SEO Content for Home Decor & Small Spaces
             </p>
           </div>
+          <Link
+            to="/posts"
+            className="ml-auto flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
+          >
+            <BookOpen className="w-4 h-4" />
+            Posts Salvos
+          </Link>
         </div>
       </header>
 
@@ -135,12 +162,24 @@ const Index = () => {
                 >
                   ← New Post
                 </button>
-                {phase === "images" && (
-                  <span className="text-sm text-muted-foreground animate-pulse flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full gradient-warm inline-block" />
-                    Generating images...
-                  </span>
-                )}
+                <div className="flex items-center gap-3">
+                  {phase === "images" && (
+                    <span className="text-sm text-muted-foreground animate-pulse flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full gradient-warm inline-block" />
+                      Generating images...
+                    </span>
+                  )}
+                  {phase === "done" && (
+                    <button
+                      onClick={handleSavePost}
+                      disabled={saving}
+                      className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors px-3 py-1.5 rounded-md hover:bg-accent border border-border disabled:opacity-50"
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      {saving ? "Salvando..." : "Salvar Post"}
+                    </button>
+                  )}
+                </div>
               </div>
               <PostDisplay post={post} />
             </motion.div>
