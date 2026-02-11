@@ -14,7 +14,45 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      saved_posts: {
+        Row: {
+          conclusion: string
+          created_at: string
+          id: string
+          image_prompts: string[]
+          image_urls: string[]
+          introduction: string
+          sections: Json
+          seo: Json
+          title: string
+          word_count: number
+        }
+        Insert: {
+          conclusion: string
+          created_at?: string
+          id?: string
+          image_prompts?: string[]
+          image_urls?: string[]
+          introduction: string
+          sections?: Json
+          seo?: Json
+          title: string
+          word_count?: number
+        }
+        Update: {
+          conclusion?: string
+          created_at?: string
+          id?: string
+          image_prompts?: string[]
+          image_urls?: string[]
+          introduction?: string
+          sections?: Json
+          seo?: Json
+          title?: string
+          word_count?: number
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
