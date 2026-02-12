@@ -21,7 +21,7 @@ export interface GeneratedPost {
     externalLinks: string[];
   };
   imagePrompts: string[];
-  images: { url: string; prompt: string }[];
+  images: { url: string; prompt: string; format?: string }[];
   wordCount: number;
 }
 
