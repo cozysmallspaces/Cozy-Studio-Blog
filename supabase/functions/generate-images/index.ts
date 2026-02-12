@@ -6,6 +6,84 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+async function generateSingleImage(
+  prompt: string,
+  format: string,
+  apiKey: string
+): Promise<{ url: string; prompt: string; format: string } | null> {
+  const formatInstruction =
+    format === "16:9"
+      ? "Wide 16:9 landscape horizontal composition, cinematic framing, panoramic blog header image."
+      : "Tall 2:3 portrait vertical composition, Pinterest-optimized format, visually striking vertical framing.";
+
+  try {
+    const response = await fetch(
+      "https://ai.gateway.lovable.dev/v1/chat/completions",
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: "google/gemini-3-pro-image-preview",
+          messages: [
+            {
+              role: "user",
+              content: `Generate a high-quality editorial interior design photograph: ${prompt}. ${formatInstruction} Ultra high resolution, professional photography, magazine-quality lighting and composition.`,
+            },
+          ],
+          modalities: ["image", "text"],
+        }),
+      }
+    );
+
+    if (response.status === 429) {
+      console.warn("Rate limited, waiting 5s and retrying...");
+      await new Promise((r) => setTimeout(r, 5000));
+      const retry = await fetch(
+        "https://ai.gateway.lovable.dev/v1/chat/completions",
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: "google/gemini-3-pro-image-preview",
+            messages: [
+              {
+                role: "user",
+                content: `Generate a high-quality editorial interior design photograph: ${prompt}. ${formatInstruction} Ultra high resolution, professional photography, magazine-quality lighting and composition.`,
+              },
+            ],
+            modalities: ["image", "text"],
+          }),
+        }
+      );
+      if (retry.ok) {
+        const data = await retry.json();
+        const url = data.choices?.[0]?.message?.images?.[0]?.image_url?.url;
+        if (url) return { url, prompt, format };
+      }
+      return null;
+    }
+
+    if (!response.ok) {
+      const body = await response.text();
+      console.error("Image error:", response.status, body);
+      return null;
+    }
+
+    const data = await response.json();
+    const url = data.choices?.[0]?.message?.images?.[0]?.image_url?.url;
+    return url ? { url, prompt, format } : null;
+  } catch (err) {
+    console.error("Image gen error:", err);
+    return null;
+  }
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -13,105 +91,29 @@ serve(async (req) => {
 
   try {
     const { prompts } = await req.json();
-
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
 
-    // Generate all images (up to 8) with Pro model
     const allPrompts = prompts as string[];
     const images: { url: string; prompt: string; format: string }[] = [];
 
-    for (let i = 0; i < allPrompts.length; i++) {
-      const prompt = allPrompts[i];
-      const isFirst = i === 0;
-      const format = isFirst ? "16:9" : "2:3";
-      const formatInstruction = isFirst
-        ? "Wide 16:9 landscape horizontal composition, cinematic framing, panoramic blog header image."
-        : "Tall 2:3 portrait vertical composition, Pinterest-optimized format, visually striking vertical framing.";
+    // Process in parallel batches of 2 to stay within timeout
+    const batchSize = 2;
+    for (let i = 0; i < allPrompts.length; i += batchSize) {
+      const batch = allPrompts.slice(i, i + batchSize).map((prompt, j) => {
+        const idx = i + j;
+        const format = idx === 0 ? "16:9" : "2:3";
+        return generateSingleImage(prompt, format, LOVABLE_API_KEY);
+      });
 
-      try {
-        const response = await fetch(
-          "https://ai.gateway.lovable.dev/v1/chat/completions",
-          {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${LOVABLE_API_KEY}`,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              model: "google/gemini-3-pro-image-preview",
-              messages: [
-                {
-                  role: "user",
-                  content: `Generate a high-quality editorial interior design photograph: ${prompt}. ${formatInstruction} Ultra high resolution, professional photography, magazine-quality lighting and composition.`,
-                },
-              ],
-              modalities: ["image", "text"],
-            }),
-          }
-        );
+      const results = await Promise.all(batch);
+      for (const result of results) {
+        if (result) images.push(result);
+      }
 
-        if (response.status === 429) {
-          console.warn("Rate limited on image generation, waiting 5s...");
-          await new Promise((r) => setTimeout(r, 5000));
-          // Retry once
-          const retry = await fetch(
-            "https://ai.gateway.lovable.dev/v1/chat/completions",
-            {
-              method: "POST",
-              headers: {
-                Authorization: `Bearer ${LOVABLE_API_KEY}`,
-                "Content-Type": "application/json",
-              },
-              body: JSON.stringify({
-                model: "google/gemini-3-pro-image-preview",
-                messages: [
-                  {
-                    role: "user",
-                    content: `Generate a high-quality editorial interior design photograph: ${prompt}. ${formatInstruction} Ultra high resolution, professional photography, magazine-quality lighting and composition.`,
-                  },
-                ],
-                modalities: ["image", "text"],
-              }),
-            }
-          );
-          if (retry.ok) {
-            const retryData = await retry.json();
-            const retryUrl = retryData.choices?.[0]?.message?.images?.[0]?.image_url?.url;
-            if (retryUrl) images.push({ url: retryUrl, prompt, format });
-          }
-          await new Promise((r) => setTimeout(r, 2000));
-          continue;
-        }
-
-        if (response.status === 402) {
-          return new Response(
-            JSON.stringify({
-              error: "AI credits exhausted. Please add credits in Settings > Workspace > Usage.",
-              images,
-            }),
-            { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-          );
-        }
-
-        if (!response.ok) {
-          const body = await response.text();
-          console.error("Image generation error:", response.status, body);
-          continue;
-        }
-
-        const data = await response.json();
-        const imageUrl = data.choices?.[0]?.message?.images?.[0]?.image_url?.url;
-
-        if (imageUrl) {
-          images.push({ url: imageUrl, prompt, format });
-        }
-
-        // 2s delay between requests for Pro model
-        await new Promise((r) => setTimeout(r, 2000));
-      } catch (imgError) {
-        console.error("Error generating single image:", imgError);
-        continue;
+      // Small delay between batches
+      if (i + batchSize < allPrompts.length) {
+        await new Promise((r) => setTimeout(r, 1000));
       }
     }
 
@@ -121,9 +123,7 @@ serve(async (req) => {
   } catch (e) {
     console.error("generate-images error:", e);
     return new Response(
-      JSON.stringify({
-        error: e instanceof Error ? e.message : "Unknown error",
-      }),
+      JSON.stringify({ error: e instanceof Error ? e.message : "Unknown error" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }
