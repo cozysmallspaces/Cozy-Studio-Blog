@@ -17,11 +17,18 @@ serve(async (req) => {
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
 
-    // Generate up to 4 images sequentially to avoid rate limits
-    const selectedPrompts = (prompts as string[]).slice(0, 4);
-    const images: { url: string; prompt: string }[] = [];
+    // Generate all images (up to 8) with Pro model
+    const allPrompts = prompts as string[];
+    const images: { url: string; prompt: string; format: string }[] = [];
 
-    for (const prompt of selectedPrompts) {
+    for (let i = 0; i < allPrompts.length; i++) {
+      const prompt = allPrompts[i];
+      const isFirst = i === 0;
+      const format = isFirst ? "16:9" : "2:3";
+      const formatInstruction = isFirst
+        ? "Wide 16:9 landscape horizontal composition, cinematic framing, panoramic blog header image."
+        : "Tall 2:3 portrait vertical composition, Pinterest-optimized format, visually striking vertical framing.";
+
       try {
         const response = await fetch(
           "https://ai.gateway.lovable.dev/v1/chat/completions",
@@ -32,11 +39,11 @@ serve(async (req) => {
               "Content-Type": "application/json",
             },
             body: JSON.stringify({
-              model: "google/gemini-2.5-flash-image",
+              model: "google/gemini-3-pro-image-preview",
               messages: [
                 {
                   role: "user",
-                  content: `Generate a high-quality editorial interior design photograph: ${prompt}. Ultra high resolution, professional photography, 16:9 aspect ratio.`,
+                  content: `Generate a high-quality editorial interior design photograph: ${prompt}. ${formatInstruction} Ultra high resolution, professional photography, magazine-quality lighting and composition.`,
                 },
               ],
               modalities: ["image", "text"],
@@ -45,9 +52,35 @@ serve(async (req) => {
         );
 
         if (response.status === 429) {
-          console.warn("Rate limited on image generation, waiting 3s...");
-          await new Promise((r) => setTimeout(r, 3000));
-          // Skip this image
+          console.warn("Rate limited on image generation, waiting 5s...");
+          await new Promise((r) => setTimeout(r, 5000));
+          // Retry once
+          const retry = await fetch(
+            "https://ai.gateway.lovable.dev/v1/chat/completions",
+            {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${LOVABLE_API_KEY}`,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                model: "google/gemini-3-pro-image-preview",
+                messages: [
+                  {
+                    role: "user",
+                    content: `Generate a high-quality editorial interior design photograph: ${prompt}. ${formatInstruction} Ultra high resolution, professional photography, magazine-quality lighting and composition.`,
+                  },
+                ],
+                modalities: ["image", "text"],
+              }),
+            }
+          );
+          if (retry.ok) {
+            const retryData = await retry.json();
+            const retryUrl = retryData.choices?.[0]?.message?.images?.[0]?.image_url?.url;
+            if (retryUrl) images.push({ url: retryUrl, prompt, format });
+          }
+          await new Promise((r) => setTimeout(r, 2000));
           continue;
         }
 
@@ -68,15 +101,14 @@ serve(async (req) => {
         }
 
         const data = await response.json();
-        const imageUrl =
-          data.choices?.[0]?.message?.images?.[0]?.image_url?.url;
+        const imageUrl = data.choices?.[0]?.message?.images?.[0]?.image_url?.url;
 
         if (imageUrl) {
-          images.push({ url: imageUrl, prompt });
+          images.push({ url: imageUrl, prompt, format });
         }
 
-        // Small delay between requests to avoid rate limits
-        await new Promise((r) => setTimeout(r, 1000));
+        // 2s delay between requests for Pro model
+        await new Promise((r) => setTimeout(r, 2000));
       } catch (imgError) {
         console.error("Error generating single image:", imgError);
         continue;

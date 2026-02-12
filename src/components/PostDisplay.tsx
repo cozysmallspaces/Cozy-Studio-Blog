@@ -81,11 +81,11 @@ function ContentTab({ post }: { post: GeneratedPost }) {
       </h1>
 
       {featureImage && (
-        <div className="mb-10 rounded-lg overflow-hidden border border-border shadow-sm">
+        <div className="mb-10 rounded-lg overflow-hidden border border-border shadow-sm" style={{ aspectRatio: '16/9' }}>
           <img
             src={featureImage.url}
             alt={featureImage.prompt}
-            className="w-full h-auto object-cover"
+            className="w-full h-full object-cover"
             loading="lazy"
           />
         </div>
@@ -115,11 +115,11 @@ function ContentTab({ post }: { post: GeneratedPost }) {
           </div>
 
           {sectionImages[i] && (
-            <div className="mt-6 rounded-lg overflow-hidden border border-border shadow-sm">
+            <div className="mt-6 max-w-sm mx-auto rounded-lg overflow-hidden border border-border shadow-sm" style={{ aspectRatio: '2/3' }}>
               <img
                 src={sectionImages[i].url}
                 alt={sectionImages[i].prompt}
-                className="w-full h-auto object-cover"
+                className="w-full h-full object-cover"
                 loading="lazy"
               />
             </div>
@@ -174,13 +174,18 @@ function ImagesTab({ post }: { post: GeneratedPost }) {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {post.images.map((img, i) => (
             <div key={i} className="bg-card border border-border rounded-lg overflow-hidden">
-              <img
-                src={img.url}
-                alt={img.prompt}
-                className="w-full h-48 object-cover"
-                loading="lazy"
-              />
+              <div style={{ aspectRatio: img.format === '2:3' ? '2/3' : '16/9' }}>
+                <img
+                  src={img.url}
+                  alt={img.prompt}
+                  className="w-full h-full object-cover"
+                  loading="lazy"
+                />
+              </div>
               <div className="p-4">
+                <span className="text-xs font-medium text-primary bg-primary/10 rounded px-2 py-0.5 mb-2 inline-block">
+                  {img.format === '2:3' ? '2:3 Pinterest' : '16:9 Blog'}
+                </span>
                 <p className="text-sm text-foreground/80 leading-relaxed mb-3">{img.prompt}</p>
                 <div className="flex gap-2">
                   <button

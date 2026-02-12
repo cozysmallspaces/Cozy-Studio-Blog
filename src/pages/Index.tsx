@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import TopicForm from "@/components/TopicForm";
 import PostDisplay from "@/components/PostDisplay";
 import { GeneratedPost, PostInput } from "@/lib/postGenerator";
-import { Feather, BookOpen, Save } from "lucide-react";
+import { Feather, BookOpen } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
@@ -13,23 +13,20 @@ type GenerationPhase = "idle" | "writing" | "images" | "done";
 const Index = () => {
   const [post, setPost] = useState<GeneratedPost | null>(null);
   const [phase, setPhase] = useState<GenerationPhase>("idle");
-  const [saving, setSaving] = useState(false);
+  const [savedPostId, setSavedPostId] = useState<string | null>(null);
 
-  const handleSavePost = async () => {
-    if (!post) return;
-    setSaving(true);
+  const autoSavePost = async (postToSave: GeneratedPost) => {
     try {
       const { data, error } = await supabase.functions.invoke("save-post", {
-        body: { post },
+        body: { post: postToSave },
       });
       if (error) throw new Error(error.message);
       if (data?.error) throw new Error(data.error);
-      toast.success("Post salvo com sucesso!");
+      setSavedPostId(data?.id || null);
+      toast.success("Post salvo automaticamente!");
     } catch (err: any) {
-      console.error("Save error:", err);
-      toast.error(err.message || "Erro ao salvar post");
-    } finally {
-      setSaving(false);
+      console.error("Auto-save error:", err);
+      toast.error("Erro ao salvar automaticamente. O post continua visível.");
     }
   };
 
@@ -53,6 +50,7 @@ const Index = () => {
 
       // Show text immediately, then generate images
       setPost(generatedPost);
+      setSavedPostId(null);
       setPhase("images");
 
       // Step 2: Generate images
@@ -62,15 +60,20 @@ const Index = () => {
         });
 
         if (!imgError && imgData?.images?.length > 0) {
-          setPost((prev) =>
-            prev ? { ...prev, images: imgData.images } : prev
-          );
+          const updatedPost = { ...generatedPost, images: imgData.images };
+          setPost(updatedPost);
+          // Auto-save with images
+          await autoSavePost(updatedPost);
         } else if (imgData?.error) {
           toast.error(imgData.error);
+          // Save without images
+          await autoSavePost(generatedPost);
         }
       } catch (imgErr) {
         console.error("Image generation failed:", imgErr);
-        toast.error("Images could not be generated, but your article is ready.");
+        toast.error("Imagens não puderam ser geradas, mas o artigo está pronto.");
+        // Save without images
+        await autoSavePost(generatedPost);
       }
 
       setPhase("done");
@@ -169,15 +172,14 @@ const Index = () => {
                       Generating images...
                     </span>
                   )}
-                  {phase === "done" && (
-                    <button
-                      onClick={handleSavePost}
-                      disabled={saving}
-                      className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors px-3 py-1.5 rounded-md hover:bg-accent border border-border disabled:opacity-50"
+                  {phase === "done" && savedPostId && (
+                    <Link
+                      to={`/posts/${savedPostId}`}
+                      className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors px-3 py-1.5 rounded-md hover:bg-accent border border-border"
                     >
-                      <Save className="w-3.5 h-3.5" />
-                      {saving ? "Salvando..." : "Salvar Post"}
-                    </button>
+                      <BookOpen className="w-3.5 h-3.5" />
+                      Ver Post Salvo
+                    </Link>
                   )}
                 </div>
               </div>
