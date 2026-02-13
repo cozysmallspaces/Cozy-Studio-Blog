@@ -8,7 +8,7 @@ import { Feather, BookOpen } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
-type GenerationPhase = "idle" | "writing" | "images" | "done";
+type GenerationPhase = "idle" | "researching" | "writing" | "images" | "done";
 
 const Index = () => {
   const [post, setPost] = useState<GeneratedPost | null>(null);
@@ -36,13 +36,27 @@ const Index = () => {
   };
 
   const handleGenerate = async (input: PostInput) => {
-    setPhase("writing");
+    setPhase("researching");
     setPost(null);
 
     try {
-      // Step 1: Generate the text
+      // Step 1: Research the topic
+      let research = "";
+      try {
+        const { data: researchData, error: researchError } = await supabase.functions.invoke("research-topic", {
+          body: input,
+        });
+        if (!researchError && researchData?.research) {
+          research = researchData.research;
+        }
+      } catch (researchErr) {
+        console.warn("Research phase failed, continuing without:", researchErr);
+      }
+
+      // Step 2: Generate the text with research context
+      setPhase("writing");
       const { data: postData, error: postError } = await supabase.functions.invoke("generate-post", {
-        body: input,
+        body: { ...input, research },
       });
 
       if (postError) throw new Error(postError.message || "Failed to generate post");
@@ -58,7 +72,7 @@ const Index = () => {
       setSavedPostId(null);
       setPhase("images");
 
-      // Step 2: Generate images
+      // Step 3: Generate images
       try {
         const { data: imgData, error: imgError } = await supabase.functions.invoke("generate-images", {
           body: { prompts: postData.imagePrompts },
@@ -72,7 +86,7 @@ const Index = () => {
         }
       } catch (imgErr) {
         console.error("Image generation failed:", imgErr);
-        toast.error("Imagens não puderam ser geradas, mas o artigo está pronto.");
+        toast.error("Images could not be generated, but the article is ready.");
       }
 
       setPhase("done");
@@ -84,7 +98,7 @@ const Index = () => {
     }
   };
 
-  const isGenerating = phase === "writing" || phase === "images";
+  const isGenerating = phase === "researching" || phase === "writing" || phase === "images";
 
   return (
     <div className="min-h-screen bg-background">
@@ -131,6 +145,22 @@ const Index = () => {
               </div>
               <TopicForm onGenerate={handleGenerate} isGenerating={false} />
             </motion.div>
+          ) : phase === "researching" ? (
+            <motion.div
+              key="loading-research"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="flex flex-col items-center justify-center py-32"
+            >
+              <div className="w-12 h-12 rounded-full gradient-warm animate-pulse mb-4" />
+              <p className="text-muted-foreground font-serif text-lg">
+                Researching trends & insights...
+              </p>
+              <p className="text-muted-foreground/60 text-sm mt-1">
+                Gathering current data to enrich your article
+              </p>
+            </motion.div>
           ) : phase === "writing" ? (
             <motion.div
               key="loading-text"
@@ -141,10 +171,10 @@ const Index = () => {
             >
               <div className="w-12 h-12 rounded-full gradient-warm animate-pulse mb-4" />
               <p className="text-muted-foreground font-serif text-lg">
-                Writing your article...
+                Writing your article with pro AI...
               </p>
               <p className="text-muted-foreground/60 text-sm mt-1">
-                This may take 10-20 seconds
+                Using research data for richer, more informed content
               </p>
             </motion.div>
           ) : post ? (

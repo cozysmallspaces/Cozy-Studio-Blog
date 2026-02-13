@@ -48,17 +48,21 @@ serve(async (req) => {
   }
 
   try {
-    const { topic, style, room, focus, postType } = await req.json();
+    const { topic, style, room, focus, postType, research } = await req.json();
 
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
+
+    const researchContext = research
+      ? `\n\n--- RESEARCH CONTEXT (use this data to enrich the article with real trends, facts, and expert insights) ---\n${research}\n--- END RESEARCH ---\n\n`
+      : "";
 
     const userPrompt = `Create a complete blog post about "${topic}" for a ${room} space.
 Design style: ${style}
 Primary focus: ${focus}
 Post type: ${postType}
-
-Generate the full post using the generate_post tool. Make sure the content is 1,200-1,800 words, with 5-6 well-developed sections. Each section should have a compelling H2 heading and 2-4 paragraphs of rich editorial content.`;
+${researchContext}
+Generate the full post using the generate_post tool. Make sure the content is 1,200-1,800 words, with 5-6 well-developed sections. Each section should have a compelling H2 heading and 2-4 paragraphs of rich editorial content. Integrate the research data naturally — cite specific trends, products, materials, and expert insights where relevant. The content should feel deeply informed and current.`;
 
     const response = await fetch(
       "https://ai.gateway.lovable.dev/v1/chat/completions",
@@ -69,7 +73,7 @@ Generate the full post using the generate_post tool. Make sure the content is 1,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          model: "google/gemini-3-flash-preview",
+          model: "google/gemini-2.5-pro",
           messages: [
             { role: "system", content: SYSTEM_PROMPT },
             { role: "user", content: userPrompt },
