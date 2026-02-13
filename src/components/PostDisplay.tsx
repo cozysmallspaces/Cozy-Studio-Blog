@@ -1,14 +1,17 @@
 import { motion } from "framer-motion";
 import { GeneratedPost } from "@/lib/postGenerator";
-import { Copy, Check, FileText, Search, Image, Download } from "lucide-react";
+import { Copy, Check, FileText, Search, Image, Download, Save } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 interface PostDisplayProps {
   post: GeneratedPost;
+  onSave?: () => void;
+  isSaved?: boolean;
+  isSaving?: boolean;
 }
 
-export default function PostDisplay({ post }: PostDisplayProps) {
+export default function PostDisplay({ post, onSave, isSaved, isSaving }: PostDisplayProps) {
   const [activeTab, setActiveTab] = useState<"content" | "seo" | "images">("content");
 
   const copyFullPost = () => {
@@ -59,14 +62,14 @@ export default function PostDisplay({ post }: PostDisplayProps) {
         </div>
       </div>
 
-      {activeTab === "content" && <ContentTab post={post} />}
+      {activeTab === "content" && <ContentTab post={post} onSave={onSave} isSaved={isSaved} isSaving={isSaving} />}
       {activeTab === "seo" && <SEOTab post={post} />}
       {activeTab === "images" && <ImagesTab post={post} />}
     </motion.div>
   );
 }
 
-function ContentTab({ post }: { post: GeneratedPost }) {
+function ContentTab({ post, onSave, isSaved, isSaving }: { post: GeneratedPost; onSave?: () => void; isSaved?: boolean; isSaving?: boolean }) {
   const featureImage = post.images?.[0];
   const sectionImages = post.images?.slice(1) || [];
 
@@ -134,6 +137,39 @@ function ContentTab({ post }: { post: GeneratedPost }) {
           ))}
         </div>
       </div>
+
+      {onSave && (
+        <div className="border-t border-border pt-8 mt-10 flex justify-center">
+          <button
+            onClick={onSave}
+            disabled={isSaving || isSaved}
+            className={`flex items-center gap-2 px-6 py-3 rounded-lg text-sm font-medium transition-all ${
+              isSaved
+                ? "bg-primary/10 text-primary border border-primary/20 cursor-default"
+                : isSaving
+                ? "bg-muted text-muted-foreground border border-border cursor-wait"
+                : "bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm hover:shadow-md"
+            }`}
+          >
+            {isSaved ? (
+              <>
+                <Check className="w-4 h-4" />
+                Post Salvo
+              </>
+            ) : isSaving ? (
+              <>
+                <div className="w-4 h-4 rounded-full border-2 border-muted-foreground/30 border-t-muted-foreground animate-spin" />
+                Salvando...
+              </>
+            ) : (
+              <>
+                <Save className="w-4 h-4" />
+                Salvar Post
+              </>
+            )}
+          </button>
+        </div>
+      )}
     </article>
   );
 }

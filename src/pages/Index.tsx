@@ -14,8 +14,11 @@ const Index = () => {
   const [post, setPost] = useState<GeneratedPost | null>(null);
   const [phase, setPhase] = useState<GenerationPhase>("idle");
   const [savedPostId, setSavedPostId] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
-  const autoSavePost = async (postToSave: GeneratedPost) => {
+  const savePost = async (postToSave: GeneratedPost) => {
+    if (savedPostId || saving) return;
+    setSaving(true);
     try {
       const { data, error } = await supabase.functions.invoke("save-post", {
         body: { post: postToSave },
@@ -23,10 +26,12 @@ const Index = () => {
       if (error) throw new Error(error.message);
       if (data?.error) throw new Error(data.error);
       setSavedPostId(data?.id || null);
-      toast.success("Post salvo automaticamente!");
+      toast.success("Post salvo com sucesso!");
     } catch (err: any) {
-      console.error("Auto-save error:", err);
-      toast.error("Erro ao salvar automaticamente. O post continua visível.");
+      console.error("Save error:", err);
+      toast.error("Erro ao salvar. Tente novamente.");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -62,18 +67,12 @@ const Index = () => {
         if (!imgError && imgData?.images?.length > 0) {
           const updatedPost = { ...generatedPost, images: imgData.images };
           setPost(updatedPost);
-          // Auto-save with images
-          await autoSavePost(updatedPost);
         } else if (imgData?.error) {
           toast.error(imgData.error);
-          // Save without images
-          await autoSavePost(generatedPost);
         }
       } catch (imgErr) {
         console.error("Image generation failed:", imgErr);
         toast.error("Imagens não puderam ser geradas, mas o artigo está pronto.");
-        // Save without images
-        await autoSavePost(generatedPost);
       }
 
       setPhase("done");
@@ -183,7 +182,12 @@ const Index = () => {
                   )}
                 </div>
               </div>
-              <PostDisplay post={post} />
+              <PostDisplay
+                post={post}
+                onSave={() => savePost(post)}
+                isSaved={!!savedPostId}
+                isSaving={saving}
+              />
             </motion.div>
           ) : null}
         </AnimatePresence>
