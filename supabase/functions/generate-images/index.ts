@@ -94,27 +94,14 @@ serve(async (req) => {
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
 
-    const allPrompts = prompts as string[];
+    const allPrompts = (prompts as string[]).slice(0, 3);
     const images: { url: string; prompt: string; format: string }[] = [];
 
-    // Process in parallel batches of 2 to stay within timeout
-    const batchSize = 2;
-    for (let i = 0; i < allPrompts.length; i += batchSize) {
-      const batch = allPrompts.slice(i, i + batchSize).map((prompt, j) => {
-        const idx = i + j;
-        const format = idx === 0 ? "16:9" : "2:3";
-        return generateSingleImage(prompt, format, LOVABLE_API_KEY);
-      });
-
-      const results = await Promise.all(batch);
-      for (const result of results) {
-        if (result) images.push(result);
-      }
-
-      // Small delay between batches
-      if (i + batchSize < allPrompts.length) {
-        await new Promise((r) => setTimeout(r, 1000));
-      }
+    // Process one at a time to avoid timeouts with pro model
+    for (let i = 0; i < allPrompts.length; i++) {
+      const format = i === 0 ? "16:9" : "2:3";
+      const result = await generateSingleImage(allPrompts[i], format, LOVABLE_API_KEY);
+      if (result) images.push(result);
     }
 
     return new Response(JSON.stringify({ images }), {
