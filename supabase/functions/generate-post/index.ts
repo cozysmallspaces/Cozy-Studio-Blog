@@ -39,9 +39,11 @@ SEO requirements (always generate):
 - External link suggestions (authoritative sources)
 
 Image prompts:
-- Generate ONE cover image prompt (wide, cinematic, establishing shot) PLUS one image prompt per section or list item in the post
-- For a post with 5 sections, generate 6 prompts (1 cover + 5). For a "10 ideas" listicle, generate 11 prompts (1 cover + 10)
-- Each prompt should describe: environment, style, lighting, visual mood, and match its specific section content closely
+- Normal posts MUST have exactly 5 content sections, generating exactly 6 image prompts total (1 cover + 5 section images)
+- Listicle posts (e.g. "10 ideas for...") generate 1 cover + 1 per list item (e.g. 11 prompts for 10 items)
+- The FIRST prompt is always a wide cinematic establishing/cover shot
+- Each subsequent prompt must closely match its specific section/item content
+- Describe: environment, style, lighting, visual mood
 - These will be used with an AI image generator`;
 
 serve(async (req) => {
