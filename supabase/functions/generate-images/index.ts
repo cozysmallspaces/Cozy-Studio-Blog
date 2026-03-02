@@ -94,15 +94,23 @@ serve(async (req) => {
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
 
-    const allPrompts = (prompts as string[]).slice(0, 3);
+    // Accept all prompts, cap at 10 for safety (timeout ~150s)
+    const allPrompts = (prompts as string[]).slice(0, 10);
     const images: { url: string; prompt: string; format: string }[] = [];
 
-    // Process one at a time to avoid timeouts with pro model
+    // Process one at a time with delay to avoid rate limits
     for (let i = 0; i < allPrompts.length; i++) {
       const format = i === 0 ? "16:9" : "2:3";
+      console.log(`Generating image ${i + 1}/${allPrompts.length}...`);
       const result = await generateSingleImage(allPrompts[i], format, LOVABLE_API_KEY);
       if (result) images.push(result);
+
+      // 3s delay between images to avoid rate limits (skip after last)
+      if (i < allPrompts.length - 1) {
+        await new Promise((r) => setTimeout(r, 3000));
+      }
     }
+    console.log(`Done: ${images.length}/${allPrompts.length} images generated.`);
 
     return new Response(JSON.stringify({ images }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },

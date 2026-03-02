@@ -39,7 +39,9 @@ SEO requirements (always generate):
 - External link suggestions (authoritative sources)
 
 Image prompts:
-- Generate 6-8 short editorial image prompts describing: environment, style, lighting, visual mood
+- Generate ONE cover image prompt (wide, cinematic, establishing shot) PLUS one image prompt per section or list item in the post
+- For a post with 5 sections, generate 6 prompts (1 cover + 5). For a "10 ideas" listicle, generate 11 prompts (1 cover + 10)
+- Each prompt should describe: environment, style, lighting, visual mood, and match its specific section content closely
 - These will be used with an AI image generator`;
 
 serve(async (req) => {
@@ -160,7 +162,7 @@ Generate the full post using the generate_post tool. Make sure the content is 1,
                     imagePrompts: {
                       type: "array",
                       items: { type: "string" },
-                      description: "6-8 editorial image prompts",
+                      description: "One cover image prompt + one image prompt per section or list item. Match the number of prompts to the content structure.",
                     },
                   },
                   required: [
