@@ -195,10 +195,10 @@ const Index = () => {
                   ← New Post
                 </button>
                 <div className="flex items-center gap-3">
-                  {phase === "images" && (
+                   {phase === "images" && post?.imagePrompts && (
                     <span className="text-sm text-muted-foreground animate-pulse flex items-center gap-2">
                       <span className="w-2 h-2 rounded-full gradient-warm inline-block" />
-                      Generating images...
+                      Generating {post.imagePrompts.length} images...
                     </span>
                   )}
                   {phase === "done" && savedPostId && (
