@@ -9,12 +9,14 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
 type GenerationPhase = "idle" | "researching" | "writing" | "images" | "done";
+type ImageProgress = { done: number; total: number };
 
 const Index = () => {
   const [post, setPost] = useState<GeneratedPost | null>(null);
   const [phase, setPhase] = useState<GenerationPhase>("idle");
   const [savedPostId, setSavedPostId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [imageProgress, setImageProgress] = useState<ImageProgress>({ done: 0, total: 0 });
 
   const savePost = async (postToSave: GeneratedPost) => {
     if (savedPostId || saving) return;
@@ -72,21 +74,31 @@ const Index = () => {
       setSavedPostId(null);
       setPhase("images");
 
-      // Step 3: Generate images
-      try {
-        const { data: imgData, error: imgError } = await supabase.functions.invoke("generate-images", {
-          body: { prompts: postData.imagePrompts },
-        });
+      // Step 3: Generate images in batches of 3
+      const allImagePrompts = postData.imagePrompts || [];
+      const batchSize = 3;
+      const allImages: { url: string; prompt: string; format: string }[] = [];
+      setImageProgress({ done: 0, total: allImagePrompts.length });
 
-        if (!imgError && imgData?.images?.length > 0) {
-          const updatedPost = { ...generatedPost, images: imgData.images };
-          setPost(updatedPost);
-        } else if (imgData?.error) {
-          toast.error(imgData.error);
+      for (let i = 0; i < allImagePrompts.length; i += batchSize) {
+        const batchPrompts = allImagePrompts.slice(i, i + batchSize);
+        const batchFormats = batchPrompts.map((_: string, j: number) => (i + j === 0 ? "16:9" : "2:3"));
+
+        try {
+          const { data: imgData, error: imgError } = await supabase.functions.invoke("generate-images", {
+            body: { prompts: batchPrompts, formats: batchFormats },
+          });
+
+          if (!imgError && imgData?.images?.length > 0) {
+            allImages.push(...imgData.images);
+            const updatedPost = { ...generatedPost, images: [...allImages] };
+            setPost(updatedPost);
+          }
+        } catch (imgErr) {
+          console.error(`Image batch ${i / batchSize + 1} failed:`, imgErr);
         }
-      } catch (imgErr) {
-        console.error("Image generation failed:", imgErr);
-        toast.error("Images could not be generated, but the article is ready.");
+
+        setImageProgress({ done: Math.min(i + batchSize, allImagePrompts.length), total: allImagePrompts.length });
       }
 
       setPhase("done");
@@ -195,10 +207,10 @@ const Index = () => {
                   ← New Post
                 </button>
                 <div className="flex items-center gap-3">
-                   {phase === "images" && post?.imagePrompts && (
+                   {phase === "images" && (
                     <span className="text-sm text-muted-foreground animate-pulse flex items-center gap-2">
                       <span className="w-2 h-2 rounded-full gradient-warm inline-block" />
-                      Generating {post.imagePrompts.length} images...
+                      Generating images... ({imageProgress.done}/{imageProgress.total})
                     </span>
                   )}
                   {phase === "done" && savedPostId && (

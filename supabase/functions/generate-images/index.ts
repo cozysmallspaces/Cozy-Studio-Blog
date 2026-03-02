@@ -90,24 +90,25 @@ serve(async (req) => {
   }
 
   try {
-    const { prompts } = await req.json();
+    const body = await req.json();
+    const prompts = body.prompts as string[];
+    const formats = (body.formats as string[]) || [];
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
 
-    // Accept all prompts, cap at 10 for safety (timeout ~150s)
-    const allPrompts = (prompts as string[]).slice(0, 10);
+    // Process up to 3 prompts per call (frontend sends batches)
+    const allPrompts = prompts.slice(0, 3);
     const images: { url: string; prompt: string; format: string }[] = [];
 
-    // Process one at a time with delay to avoid rate limits
     for (let i = 0; i < allPrompts.length; i++) {
-      const format = i === 0 ? "16:9" : "2:3";
+      const format = formats[i] || "2:3";
       console.log(`Generating image ${i + 1}/${allPrompts.length}...`);
       const result = await generateSingleImage(allPrompts[i], format, LOVABLE_API_KEY);
       if (result) images.push(result);
 
-      // 3s delay between images to avoid rate limits (skip after last)
+      // 2s delay between images to avoid rate limits
       if (i < allPrompts.length - 1) {
-        await new Promise((r) => setTimeout(r, 3000));
+        await new Promise((r) => setTimeout(r, 2000));
       }
     }
     console.log(`Done: ${images.length}/${allPrompts.length} images generated.`);
