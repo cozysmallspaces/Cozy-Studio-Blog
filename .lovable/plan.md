@@ -1,59 +1,35 @@
 
 
-# Geracao Dinamica de Imagens (Quantidade Adaptativa)
+# Plano: Texto Dinâmico + Imagens Adaptativas
 
-## Problema Atual
-A edge function `generate-images` esta limitada a 3 imagens fixas (`.slice(0, 3)`). Para posts tipo lista ("10 ideias para quarto cozy"), precisamos de 1 imagem de capa + 1 por item = ~11 imagens.
+## Mudanças no System Prompt (`supabase/functions/generate-post/index.ts`)
 
-## Solucao
+### 1. Imagens — Tornar totalmente dinâmico
+Remover a regra fixa de "exactly 5 sections" e substituir por instruções adaptativas:
 
-### 1. Edge Function `generate-images` -- Processamento Sequencial Robusto
+```
+Image prompts:
+- Generate 1 cover image prompt (wide cinematic shot) PLUS 1 prompt per content section or list item
+- The number of sections/items is determined by the topic — use as many as the content naturally requires
+- Each prompt must closely match its specific section/item content
+- Describe: environment, style, lighting, visual mood
+```
 
-- **Remover o `.slice(0, 3)`** -- aceitar todos os prompts que vierem
-- Processar **uma imagem de cada vez** (sequencial) para evitar timeouts e rate limits
-- Adicionar **delay de 3 segundos** entre cada geracao para dar margem ao modelo Pro
-- Se uma imagem falhar (mesmo apos retry), **continuar com as proximas** em vez de parar
-- Manter logica de retry existente para erro 429
-- Formato: primeira imagem = 16:9 (capa), restantes = 2:3 (Pinterest)
+### 2. Estilo de escrita — Mais dinâmico e humanizado
+Atualizar as instruções de estilo para produzir texto menos denso e mais envolvente, sem reduzir a contagem de palavras:
 
-### 2. Edge Function `generate-post` -- Mais Prompts de Imagem
+- Parágrafos mais curtos (2-3 frases no máximo)
+- Intercalar perguntas retóricas ao leitor ("Ever walked into a room and felt instantly at ease?")
+- Usar listas curtas inline quando fizer sentido (sem bullets excessivos)
+- Variar entre tom conversacional e editorial — como se estivesse a contar uma história a um amigo que adora design
+- Incluir transições naturais entre seções (não saltar de tema abruptamente)
+- Manter 1.200-1.800 palavras — distribuir melhor em vez de blocos longos
 
-- Atualizar o system prompt e a descricao do campo `imagePrompts` para instruir a IA a gerar **1 prompt de imagem por secao/item do post + 1 para capa**
-- Para posts tipo lista com N itens, deve gerar N+1 prompts
-- Para posts normais com 5-6 secoes, deve gerar 6-7 prompts
-- Mudar a descricao de "6-8 editorial image prompts" para "One cover image prompt + one image prompt per section or list item (match the content closely)"
+### Arquivos a modificar
 
-### 3. Frontend `Index.tsx` -- Progresso Visual
-
-- Mostrar contador de imagens durante a geracao: "Generating images... (3/10)"
-- Para isso, mudar a abordagem: em vez de uma unica chamada com todos os prompts, chamar a edge function **em lotes de 1** do frontend, atualizando o estado a cada imagem recebida
-- Alternativa mais simples: manter chamada unica mas mostrar apenas "Generating X images..." onde X e o total de prompts
-
-### Abordagem Escolhida (Simples e Robusta)
-
-Manter **uma unica chamada** a edge function com todos os prompts. A funcao processa sequencialmente com delays. O frontend mostra o numero total de imagens esperadas. Quando a resposta chega, todas as imagens aparecem de uma vez.
-
----
-
-## Detalhes Tecnicos
-
-### Arquivos a modificar:
-
-| Arquivo | Mudanca |
+| Arquivo | Mudança |
 |---|---|
-| `supabase/functions/generate-images/index.ts` | Remover slice, delay 3s entre imagens, continuar em caso de falha |
-| `supabase/functions/generate-post/index.ts` | Atualizar instrucoes de imagePrompts para quantidade dinamica |
-| `src/pages/Index.tsx` | Mostrar quantidade de imagens esperadas no loading |
+| `supabase/functions/generate-post/index.ts` | Atualizar system prompt (estilo de escrita + regras de imagem) |
 
-### Fluxo:
-
-1. IA gera post com N secoes/itens
-2. IA gera N+1 prompts de imagem (1 capa + 1 por secao)
-3. Edge function recebe todos os prompts, processa um a um com 3s de delay
-4. Se uma falhar, pula e continua
-5. Retorna todas as imagens geradas com sucesso
-
-### Nota sobre timeout:
-
-Com 11 imagens a ~8s cada + 3s delay = ~121 segundos. Edge functions tem timeout de 150s. Para 11 imagens esta no limite. Se necessario, podemos limitar a um maximo de 10 imagens para seguranca.
+Nenhuma mudança no frontend ou na edge function de imagens — já processam qualquer quantidade dinamicamente.
 
