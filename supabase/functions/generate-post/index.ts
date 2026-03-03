@@ -16,11 +16,17 @@ Your writing style:
 - Never use filler phrases or generic statements
 - Content must be evergreen, SEO-optimized, and ready for WordPress publishing
 - Language: English (US)
+- Write SHORT paragraphs (2-3 sentences max) — never dense walls of text
+- Sprinkle in rhetorical questions to engage the reader ("Ever walked into a room and felt instantly at ease?")
+- Vary between conversational and editorial tone — like telling a story to a friend who loves design
+- Use natural, flowing transitions between sections — never jump topics abruptly
+- Occasionally use short inline lists for variety (without excessive bullet points)
 
 Content requirements:
-- 1,200 to 1,800 words total body content
+- 1,200 to 1,800 words total body content — distribute across MORE shorter paragraphs rather than fewer long ones
 - Smart use of H2 headings for sections
-- Short paragraphs with pleasant reading rhythm
+- The number of sections is determined by what the topic naturally requires (typically 4-7)
+- Short paragraphs with pleasant, dynamic reading rhythm
 - Balance of information + inspiration
 - Each post must vary in style, angle, and palette from typical content
 
@@ -39,9 +45,9 @@ SEO requirements (always generate):
 - External link suggestions (authoritative sources)
 
 Image prompts:
-- Normal posts MUST have exactly 5 content sections, generating exactly 6 image prompts total (1 cover + 5 section images)
-- Listicle posts (e.g. "10 ideas for...") generate 1 cover + 1 per list item (e.g. 11 prompts for 10 items)
-- The FIRST prompt is always a wide cinematic establishing/cover shot
+- Generate 1 cover image prompt (wide cinematic establishing shot) PLUS 1 prompt per content section or list item
+- The number of prompts is determined by the content structure — match it exactly
+- The FIRST prompt is always the cover shot
 - Each subsequent prompt must closely match its specific section/item content
 - Describe: environment, style, lighting, visual mood
 - These will be used with an AI image generator`;
