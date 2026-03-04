@@ -1,35 +1,29 @@
 
 
-# Plano: Texto Dinâmico + Imagens Adaptativas
+# Upgrade do Modelo de Geração de Texto
 
-## Mudanças no System Prompt (`supabase/functions/generate-post/index.ts`)
+## Problema
+O modelo atual (`google/gemini-2.5-pro`) está a produzir textos densos e pouco naturais, mesmo com as instruções de estilo atualizadas no prompt. Trocar para um modelo com melhor capacidade de escrita criativa pode resolver isto diretamente.
 
-### 1. Imagens — Tornar totalmente dinâmico
-Remover a regra fixa de "exactly 5 sections" e substituir por instruções adaptativas:
+## Solução
 
-```
-Image prompts:
-- Generate 1 cover image prompt (wide cinematic shot) PLUS 1 prompt per content section or list item
-- The number of sections/items is determined by the topic — use as many as the content naturally requires
-- Each prompt must closely match its specific section/item content
-- Describe: environment, style, lighting, visual mood
-```
+### Trocar o modelo para `openai/gpt-5`
 
-### 2. Estilo de escrita — Mais dinâmico e humanizado
-Atualizar as instruções de estilo para produzir texto menos denso e mais envolvente, sem reduzir a contagem de palavras:
+O GPT-5 é reconhecido pela sua escrita mais natural, fluida e com melhor variação de ritmo -- exatamente o que precisamos para conteúdo editorial humanizado. O Gemini 2.5 Pro é excelente para raciocínio e dados estruturados, mas tende a produzir blocos de texto mais densos e uniformes.
 
-- Parágrafos mais curtos (2-3 frases no máximo)
-- Intercalar perguntas retóricas ao leitor ("Ever walked into a room and felt instantly at ease?")
-- Usar listas curtas inline quando fizer sentido (sem bullets excessivos)
-- Variar entre tom conversacional e editorial — como se estivesse a contar uma história a um amigo que adora design
-- Incluir transições naturais entre seções (não saltar de tema abruptamente)
-- Manter 1.200-1.800 palavras — distribuir melhor em vez de blocos longos
+### Reforçar o prompt com instruções anti-densidade
 
-### Arquivos a modificar
+Além da troca de modelo, adicionar instruções mais assertivas ao system prompt:
+- "NEVER write paragraphs longer than 3 sentences"
+- "After every 2-3 paragraphs, insert a one-sentence transitional thought or rhetorical question"
+- "Write as if each paragraph is a breath -- short, vivid, then move on"
+- "Avoid academic or explanatory tone -- prefer storytelling and sensory imagery"
+
+### Arquivo a modificar
 
 | Arquivo | Mudança |
 |---|---|
-| `supabase/functions/generate-post/index.ts` | Atualizar system prompt (estilo de escrita + regras de imagem) |
+| `supabase/functions/generate-post/index.ts` | Trocar modelo de `google/gemini-2.5-pro` para `openai/gpt-5` + reforçar instruções de estilo no prompt |
 
-Nenhuma mudança no frontend ou na edge function de imagens — já processam qualquer quantidade dinamicamente.
+Nenhuma outra mudança necessária -- o formato de resposta (tool calling) é compatível com ambos os modelos.
 
