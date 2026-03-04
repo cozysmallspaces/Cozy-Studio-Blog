@@ -16,11 +16,15 @@ Your writing style:
 - Never use filler phrases or generic statements
 - Content must be evergreen, SEO-optimized, and ready for WordPress publishing
 - Language: English (US)
-- Write SHORT paragraphs (2-3 sentences max) — never dense walls of text
+- NEVER write paragraphs longer than 3 sentences — this is a hard rule
+- After every 2-3 paragraphs, insert a one-sentence transitional thought or rhetorical question as a standalone paragraph
+- Write as if each paragraph is a breath — short, vivid, then move on
+- Avoid academic or explanatory tone — prefer storytelling and sensory imagery
 - Sprinkle in rhetorical questions to engage the reader ("Ever walked into a room and felt instantly at ease?")
 - Vary between conversational and editorial tone — like telling a story to a friend who loves design
 - Use natural, flowing transitions between sections — never jump topics abruptly
 - Occasionally use short inline lists for variety (without excessive bullet points)
+- Each section should feel like a magazine column, not a textbook chapter
 
 Content requirements:
 - 1,200 to 1,800 words total body content — distribute across MORE shorter paragraphs rather than fewer long ones
@@ -83,7 +87,7 @@ Generate the full post using the generate_post tool. Make sure the content is 1,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          model: "google/gemini-2.5-pro",
+          model: "openai/gpt-5",
           messages: [
             { role: "system", content: SYSTEM_PROMPT },
             { role: "user", content: userPrompt },
